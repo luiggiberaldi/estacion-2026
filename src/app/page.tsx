@@ -17,6 +17,7 @@ import { NotificationsView } from "@/components/views/notifications-view";
 import { VisitsView } from "@/components/views/visits-view";
 import { SettingsView } from "@/components/views/settings-view";
 import { NubeView } from "@/components/views/nube-view";
+import { LanView } from "@/components/views/lan-view";
 import { SettingsProvider } from "@/lib/settings-context";
 import { Loader2 } from "lucide-react";
 
@@ -54,6 +55,7 @@ function AdminAppInternal() {
         {activeView === "settings" && <SettingsView />}
         {activeView === "nube-accounts" && <NubeView mode="accounts" />}
         {activeView === "nube-devices" && <NubeView mode="devices" />}
+        {activeView === "lan-licenses" && <LanView />}
       </AdminShell>
       </SettingsProvider>
     </ProductProvider>

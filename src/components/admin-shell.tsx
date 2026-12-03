@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   Cloud,
   Store,
+  Server,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { logoutAction } from "@/lib/auth-actions";
@@ -42,7 +43,8 @@ export type AdminView =
   | "visits"
   | "settings"
   | "nube-accounts"
-  | "nube-devices";
+  | "nube-devices"
+  | "lan-licenses";
 
 interface NavItem {
   id: AdminView;
@@ -71,6 +73,12 @@ const NAV_NUBE: NavItem[] = [
   { id: "settings", label: "Ajustes", icon: Settings, description: "Prueba de cuentas nuevas, PIN y plantillas" },
 ];
 
+// Precios al Día LAN: licencias offline firmadas con RSA-2048 por negocio (multi-caja).
+const NAV_LAN: NavItem[] = [
+  { id: "lan-licenses", label: "Licencias LAN", icon: KeyRound, description: "Emitir, renovar y enviar tokens RSA" },
+  { id: "settings", label: "Ajustes", icon: Settings, description: "PIN de acceso y configuración general" },
+];
+
 export const STATION_VERSION = "v3.0";
 
 interface AdminShellProps {
@@ -82,7 +90,7 @@ interface AdminShellProps {
 export function AdminShell({ activeView, onViewChange, children }: AdminShellProps) {
   const { user, logout } = useAuth();
   const { productId, setProductId, system, setSystem } = useProduct();
-  const navItems = system === "nube" ? NAV_NUBE : NAV_ITEMS;
+  const navItems = system === "nube" ? NAV_NUBE : system === "lan" ? NAV_LAN : NAV_ITEMS;
   const { available: settingsAvailable, loading: settingsLoading } = useSettings();
   const handleLogout = async () => {
     await logoutAction();
@@ -109,21 +117,32 @@ export function AdminShell({ activeView, onViewChange, children }: AdminShellPro
         )}
       >
         <div className="flex h-full flex-col">
-          {/* Logo */}
-          <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-6">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Shield className="size-5" strokeWidth={2} />
+          {/* Logo y botón de cierre en móvil */}
+          <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-6">
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Shield className="size-5" strokeWidth={2} />
+              </div>
+              <div className="flex flex-col leading-none">
+                <span className="font-display text-base text-sidebar-foreground">Estación Maestra</span>
+                <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{STATION_VERSION}</span>
+              </div>
             </div>
-            <div className="flex flex-col leading-none">
-              <span className="font-display text-base text-sidebar-foreground">Estación Maestra</span>
-              <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{STATION_VERSION}</span>
-            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden h-8 w-8 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Cerrar menú"
+            >
+              <X className="size-5" />
+            </Button>
           </div>
 
           {/* Selector de producto: todas las vistas se filtran por el producto elegido.
               Pro permanece en el catálogo/código, pausado. */}
           <div className="border-b border-sidebar-border px-4 py-3">
-            <div className="flex gap-1" role="tablist" aria-label="Producto">
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Producto">
               {AVAILABLE_PRODUCTS.map((product) => {
                 const selected = system === "clasico" && productId === product.id;
                 return (
@@ -137,6 +156,7 @@ export function AdminShell({ activeView, onViewChange, children }: AdminShellPro
                       if (system !== "clasico") {
                         setSystem("clasico");
                         onViewChange("dashboard");
+                        setSidebarOpen(false);
                       }
                     }}
                     className={cn(
@@ -158,10 +178,11 @@ export function AdminShell({ activeView, onViewChange, children }: AdminShellPro
                   if (system !== "nube") {
                     setSystem("nube");
                     onViewChange("nube-accounts");
+                    setSidebarOpen(false);
                   }
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   system === "nube"
                     ? "bg-[#2b59c3] text-white"
                     : "bg-sidebar-accent/60 text-sidebar-foreground hover:bg-sidebar-accent"
@@ -169,9 +190,33 @@ export function AdminShell({ activeView, onViewChange, children }: AdminShellPro
               >
                 <Cloud className="size-3.5" /> Nube
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={system === "lan"}
+                onClick={() => {
+                  if (system !== "lan") {
+                    setSystem("lan");
+                    onViewChange("lan-licenses");
+                    setSidebarOpen(false);
+                  }
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                  system === "lan"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-sidebar-accent/60 text-sidebar-foreground hover:bg-sidebar-accent"
+                )}
+              >
+                <Server className="size-3.5" /> LAN
+              </button>
             </div>
             <p className="mt-2 px-1 text-[10px] leading-tight text-muted-foreground">
-              {system === "nube" ? "Precios al Día Nube" : productName(productId)}
+              {system === "nube"
+                ? "Precios al Día Nube"
+                : system === "lan"
+                  ? "Precios al Día LAN (Offline Multi-caja)"
+                  : productName(productId)}
             </p>
           </div>
 
@@ -247,10 +292,10 @@ export function AdminShell({ activeView, onViewChange, children }: AdminShellPro
             variant="ghost"
             size="icon"
             className="lg:hidden"
-            onClick={() => setSidebarOpen((v) => !v)}
-            aria-label="Menú"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Abrir menú"
           >
-            {sidebarOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            <Menu className="size-5" />
           </Button>
 
           <div className="flex flex-col">

@@ -7,8 +7,9 @@ import { PRODUCT_LITE, isAvailableProductId, type ProductId } from "@/lib/produc
  * Sistema que se administra en la Estación:
  * - "clasico": Precios al Día Bodega / Farmacia (licencia por dispositivo, Supabase de la Estación).
  * - "nube": Precios al Día Nube (licencia por cuenta, Supabase propio de la nube).
+ * - "lan": Precios al Día LAN (licencia offline firmada RSA por cuenta/negocio).
  */
-export type StationSystem = "clasico" | "nube";
+export type StationSystem = "clasico" | "nube" | "lan";
 
 interface ProductContextValue {
   productId: ProductId;
