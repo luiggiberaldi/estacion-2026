@@ -540,7 +540,7 @@ export function LanView() {
 
       {/* Dialog: Emitir / Renovar licencia LAN */}
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle>Emitir licencia offline LAN</DialogTitle>
             <DialogDescription>
@@ -548,7 +548,7 @@ export function LanView() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleIssue} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="lan-business">Nombre del negocio</Label>
                 <Input
@@ -582,16 +582,16 @@ export function LanView() {
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label>Plan</Label>
-                <div className="flex gap-1">
+                <div className="grid grid-cols-3 gap-2">
                   {(["monthly", "permanent", "trial"] as LanPlan[]).map((p) => (
                     <Button
                       key={p}
                       type="button"
                       size="sm"
                       variant={form.plan === p ? "default" : "outline"}
-                      className="flex-1 text-xs"
+                      className="w-full text-xs"
                       onClick={() =>
                         setForm((f) => ({
                           ...f,
@@ -611,9 +611,9 @@ export function LanView() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="lan-cajas">Cantidad de cajas</Label>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Input
                     id="lan-cajas"
                     type="number"
@@ -622,7 +622,7 @@ export function LanView() {
                     required
                     value={form.maxCajas}
                     onChange={(e) => setForm((f) => ({ ...f, maxCajas: Number(e.target.value) || 1 }))}
-                    className="w-20"
+                    className="w-24"
                   />
                   {[1, 2, 3, 5].map((n) => (
                     <Button
@@ -713,7 +713,7 @@ export function LanView() {
 
       {/* Dialog: Resultado de licencia recién emitida */}
       <Dialog open={Boolean(issuedResult)} onOpenChange={(open) => !open && setIssuedResult(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emerald-700">
               <CheckCircle2 className="size-5" />
