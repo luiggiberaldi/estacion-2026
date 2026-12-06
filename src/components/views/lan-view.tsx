@@ -54,6 +54,7 @@ import {
   formatLanBusinessCode,
   toCaracasDateInput,
   toWhatsappUrl,
+  validateLanLicenseInput,
   type LanDerivedState,
   type LanLicenseRecord,
   type LanPlan,
@@ -230,18 +231,32 @@ export function LanView() {
     try {
       const expiresAt =
         form.plan === "permanent" ? null : caracasEndOfDayIso(form.expiryDate);
-      const created = await issueLanLicense({
+      const payloadInput = {
         businessName: form.businessName,
         accountId: form.accountId,
         clientPhone: form.clientPhone || null,
         plan: form.plan,
-        status: form.plan === "trial" ? "trial" : "active",
+        status: (form.plan === "trial" ? "trial" : "active") as "trial" | "active",
         maxCajas: Number(form.maxCajas),
         maxSedes: Number(form.maxSedes),
         expiresAt,
         amountUsd: form.amountUsd.trim() ? Number(form.amountUsd) : null,
         notes: form.notes || null,
-      });
+      };
+      // Validar primero en cliente para feedback inmediato sin censura de Server Action.
+      validateLanLicenseInput(payloadInput);
+
+      const res = await issueLanLicense(payloadInput);
+      if (!res.ok) {
+        toast({
+          title: "No se pudo emitir la licencia",
+          description: res.error,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const created = res.record;
       setIssueOpen(false);
       setIssuedResult(created);
       toast({
@@ -555,6 +570,16 @@ export function LanView() {
                   onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value }))}
                   placeholder="PDL-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
                 />
+                {form.accountId.replace(/\s+/g, "").toUpperCase().startsWith("PDA-") && (
+                  <p className="text-xs text-destructive">
+                    Ese código es de Bodega/Farmacia (PDA-), no de LAN. Copia el código PDL- desde la pestaña Licencia en la Caja Principal LAN.
+                  </p>
+                )}
+                {form.accountId.replace(/\s+/g, "").toUpperCase().startsWith("PDN-") && (
+                  <p className="text-xs text-destructive">
+                    Ese código es de Precios al Día Nube (PDN-), no de LAN. Copia el código PDL- desde la pestaña Licencia en la Caja Principal LAN.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">

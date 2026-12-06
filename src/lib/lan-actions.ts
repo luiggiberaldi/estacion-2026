@@ -122,55 +122,68 @@ export async function getLanOverview(): Promise<LanOverview> {
   };
 }
 
+export type IssueLanLicenseResult =
+  | { ok: true; record: LanLicenseRecord }
+  | { ok: false; error: string };
+
 /** Emite y firma con RSA-2048 una licencia offline LAN y la registra en `lan_licenses`. */
-export async function issueLanLicense(input: IssueLanLicenseInput): Promise<LanLicenseRecord> {
+export async function issueLanLicense(input: IssueLanLicenseInput): Promise<IssueLanLicenseResult> {
   const adminEmail = await requireAdmin();
 
-  const privateKeyPem = getLanPrivateKeyPem();
-  if (!privateKeyPem) {
-    throw new Error(
-      "Falta configurar LAN_LICENSE_PRIVATE_KEY_PEM en el servidor de la Estación Maestra."
-    );
-  }
-
-  const validated = validateLanLicenseInput(input);
-  const payload = buildLanLicensePayload(validated);
-  const token = signLanLicenseToken(payload, privateKeyPem);
-
-  const admin = getSupabaseAdmin();
-  const { data, error } = await admin
-    .from("lan_licenses")
-    .insert({
-      account_id: validated.accountId,
-      lan_id: validated.lanId,
-      business_name: validated.businessName,
-      client_phone: validated.clientPhone,
-      plan: validated.plan,
-      status: validated.status,
-      max_cajas: validated.maxCajas,
-      max_sedes: validated.maxSedes,
-      perpetual: validated.perpetual,
-      expires_at: validated.expiresAt,
-      amount_usd: validated.amountUsd,
-      notes: validated.notes,
-      token,
-      issued_by: adminEmail,
-    })
-    .select(
-      "id, account_id, lan_id, business_name, client_phone, plan, status, max_cajas, max_sedes, perpetual, expires_at, amount_usd, notes, token, issued_by, issued_at, updated_at"
-    )
-    .single();
-
-  if (error) {
-    if (isMissingTableError(error)) {
-      throw new Error(
-        "Falta aplicar la migración 012-licencias-lan.sql en el Supabase de la Estación."
-      );
+  try {
+    const privateKeyPem = getLanPrivateKeyPem();
+    if (!privateKeyPem) {
+      return {
+        ok: false,
+        error: "Falta configurar LAN_LICENSE_PRIVATE_KEY_PEM en el servidor de la Estación Maestra.",
+      };
     }
-    throw new Error(`No se pudo registrar la licencia LAN: ${error.message}`);
-  }
 
-  return mapRow(data as RawLanLicenseRow);
+    const validated = validateLanLicenseInput(input);
+    const payload = buildLanLicensePayload(validated);
+    const token = signLanLicenseToken(payload, privateKeyPem);
+
+    const admin = getSupabaseAdmin();
+    const { data, error } = await admin
+      .from("lan_licenses")
+      .insert({
+        account_id: validated.accountId,
+        lan_id: validated.lanId,
+        business_name: validated.businessName,
+        client_phone: validated.clientPhone,
+        plan: validated.plan,
+        status: validated.status,
+        max_cajas: validated.maxCajas,
+        max_sedes: validated.maxSedes,
+        perpetual: validated.perpetual,
+        expires_at: validated.expiresAt,
+        amount_usd: validated.amountUsd,
+        notes: validated.notes,
+        token,
+        issued_by: adminEmail,
+      })
+      .select(
+        "id, account_id, lan_id, business_name, client_phone, plan, status, max_cajas, max_sedes, perpetual, expires_at, amount_usd, notes, token, issued_by, issued_at, updated_at"
+      )
+      .single();
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        return {
+          ok: false,
+          error: "Falta aplicar la migración 012-licencias-lan.sql en el Supabase de la Estación.",
+        };
+      }
+      return { ok: false, error: `No se pudo registrar la licencia LAN: ${error.message}` };
+    }
+
+    return { ok: true, record: mapRow(data as RawLanLicenseRow) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "No se pudo emitir la licencia LAN.",
+    };
+  }
 }
 
 /** Elimina un registro del historial de licencias LAN (no revoca tokens ya aplicados offline). */
