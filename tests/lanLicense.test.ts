@@ -1,18 +1,24 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  addDaysCaracas,
   buildLanLicensePayload,
   buildLanWhatsappMessage,
   buildPdalicFileContent,
   buildPdalicFilename,
+  caracasEndOfDayIso,
   deriveLanLicenseState,
+  formatLanBusinessCode,
   getPublicKeyFingerprint,
   normalizePrivateKeyPem,
+  parseLanAccountId,
   signLanLicenseToken,
+  toCaracasDateInput,
   validateLanLicenseInput,
   verifyLanLicenseToken,
   type LanLicenseRecord,
 } from "@/lib/lan-license";
+import { classifyDeviceId, isLanBusinessId, looksLikeLanId } from "@/lib/nube-id";
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const privPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -174,11 +180,69 @@ describe("LAN License · validación, firma RSA y helpers", () => {
     expect(buildPdalicFilename(rec.businessName)).toBe("licencia-bodega-dona-maria.pdalic");
     const parsed = JSON.parse(buildPdalicFileContent(rec));
     expect(parsed.format).toBe("preciosaldia-lan-license-v1");
+    expect(parsed.businessCode).toBe(`PDL-${VALID_UUID.toUpperCase()}`);
     expect(parsed.token).toBe("abc.def");
 
     const msg = buildLanWhatsappMessage(rec);
     expect(msg).toContain("Bodega Doña María");
     expect(msg).toContain("2 cajas");
     expect(msg).toContain("abc.def");
+  });
+
+  it("acepta y formatea prefijo PDL-, mantiene retrocompatibilidad UUID y rechaza PDN-/PDA-", () => {
+    const prefixed = formatLanBusinessCode(VALID_UUID);
+    expect(prefixed).toBe(`PDL-${VALID_UUID.toUpperCase()}`);
+    expect(formatLanBusinessCode(prefixed)).toBe(prefixed);
+
+    expect(parseLanAccountId(`  pdl-${VALID_UUID.toUpperCase()}  `)).toBe(VALID_UUID);
+    expect(parseLanAccountId(VALID_UUID)).toBe(VALID_UUID);
+    expect(parseLanAccountId("invalido")).toBeNull();
+
+    const validated = validateLanLicenseInput(
+      {
+        accountId: `  ${prefixed} `,
+        businessName: "Bodega LAN",
+        plan: "permanent",
+        maxCajas: 2,
+      },
+      NOW
+    );
+    expect(validated.accountId).toBe(VALID_UUID);
+
+    expect(() =>
+      validateLanLicenseInput(
+        {
+          accountId: "PDN-0123456789ABCDEF0123456789ABCDEF",
+          businessName: "Negocio",
+          plan: "permanent",
+          maxCajas: 2,
+        },
+        NOW
+      )
+    ).toThrow(/Nube \(PDN-\)/i);
+
+    expect(() =>
+      validateLanLicenseInput(
+        {
+          accountId: "PDA-V2-0123456789ABCDEF",
+          businessName: "Negocio",
+          plan: "permanent",
+          maxCajas: 2,
+        },
+        NOW
+      )
+    ).toThrow(/Bodega\/Farmacia \(PDA-\)/i);
+
+    expect(isLanBusinessId(prefixed)).toBe(true);
+    expect(looksLikeLanId("pdl-123")).toBe(true);
+    expect(classifyDeviceId(prefixed)).toBe("lan");
+    expect(classifyDeviceId("PDN-0123456789ABCDEF0123456789ABCDEF")).toBe("nube");
+    expect(classifyDeviceId("PDA-12345678")).toBe("clasico");
+  });
+
+  it("expone helpers de fecha de Caracas desde lan-model", () => {
+    expect(toCaracasDateInput("2026-12-03T20:00:00.000Z")).toBe("2026-12-03");
+    expect(caracasEndOfDayIso("2026-12-31")).toBe("2026-12-31T23:59:59-04:00");
+    expect(addDaysCaracas(null, 30, NOW)).toBe("2027-01-02");
   });
 });

@@ -71,12 +71,32 @@ export interface LanLicenseRecord {
   updatedAt: string;
 }
 
+export const LAN_ID_PREFIX = "PDL-";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_PLANS = new Set<LanPlan>(["trial", "monthly", "permanent"]);
 const VALID_STATUSES = new Set<LanLicenseStatus>(["trial", "active", "suspended"]);
 
 export function isValidUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_RE.test(value.trim());
+}
+
+/** Formatea el UUID de un negocio LAN con el prefijo propio `PDL-`. */
+export function formatLanBusinessCode(accountId: string): string {
+  const cleaned = typeof accountId === "string" ? accountId.replace(/\s+/g, "").toUpperCase() : "";
+  if (!cleaned) return "";
+  return cleaned.startsWith(LAN_ID_PREFIX) ? cleaned : `${LAN_ID_PREFIX}${cleaned}`;
+}
+
+/** Extrae el UUID en minúsculas desde un código `PDL-<UUID>` o un UUID sin prefijo. */
+export function parseLanAccountId(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.replace(/\s+/g, "");
+  if (!cleaned) return null;
+  const stripped = cleaned.toUpperCase().startsWith(LAN_ID_PREFIX)
+    ? cleaned.slice(LAN_ID_PREFIX.length)
+    : cleaned;
+  return UUID_RE.test(stripped) ? stripped.toLowerCase() : null;
 }
 
 /** Valida los datos antes de firmar y guardar una licencia LAN. */
@@ -88,9 +108,24 @@ export function validateLanLicenseInput(
     throw new Error("Datos de licencia LAN inválidos.");
   }
 
-  const accountId = typeof input.accountId === "string" ? input.accountId.trim().toLowerCase() : "";
-  if (!UUID_RE.test(accountId)) {
-    throw new Error("El código del negocio (accountId) debe ser un UUID válido.");
+  const rawAccountId = typeof input.accountId === "string" ? input.accountId.replace(/\s+/g, "") : "";
+  const rawUpper = rawAccountId.toUpperCase();
+  if (rawUpper.startsWith("PDN-")) {
+    throw new Error(
+      "Ese código es de Precios al Día Nube (PDN-), no de LAN. Pide el código PDL- en la Caja Principal."
+    );
+  }
+  if (rawUpper.startsWith("PDA-")) {
+    throw new Error(
+      "Ese código es de Bodega/Farmacia (PDA-), no de LAN. Pide el código PDL- en la Caja Principal."
+    );
+  }
+
+  const accountId = parseLanAccountId(rawAccountId);
+  if (!accountId) {
+    throw new Error(
+      "El código del negocio LAN debe tener formato PDL-<UUID> (ej: PDL-550E8400-E29B-41D4-A716-446655440000)."
+    );
   }
 
   const businessName = typeof input.businessName === "string" ? input.businessName.trim() : "";
@@ -234,6 +269,7 @@ export function buildPdalicFileContent(record: LanLicenseRecord): string {
     {
       format: "preciosaldia-lan-license-v1",
       businessName: record.businessName,
+      businessCode: formatLanBusinessCode(record.accountId),
       accountId: record.accountId,
       plan: record.plan,
       maxCajas: record.maxCajas,
@@ -286,4 +322,44 @@ export function toWhatsappUrl(phone: string | null | undefined, message: string)
   const digits = (phone ?? "").replace(/\D+/g, "");
   const encoded = encodeURIComponent(message);
   return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+}
+
+// ── Fechas de licencia en hora de Venezuela (America/Caracas, UTC-4 sin DST) ──
+
+const CARACAS_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Caracas",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const DATE_INPUT_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Convierte un ISO a `YYYY-MM-DD` en zona horaria de Venezuela (`""` si falta o es inválido). */
+export function toCaracasDateInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return CARACAS_DATE_FMT.format(d);
+}
+
+/** Interpreta `YYYY-MM-DD` como fin de día en Venezuela (`-04:00`); vacío devuelve `null`. */
+export function caracasEndOfDayIso(dateStr: string): string | null {
+  const trimmed = typeof dateStr === "string" ? dateStr.trim() : "";
+  if (!trimmed) return null;
+  if (!DATE_INPUT_RE.test(trimmed)) throw new Error("Fecha de vencimiento inválida.");
+  const iso = `${trimmed}T23:59:59-04:00`;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime()) || toCaracasDateInput(parsed.toISOString()) !== trimmed) {
+    throw new Error("Fecha de vencimiento inválida.");
+  }
+  return iso;
+}
+
+/** Suma días calendario desde `baseDateStr` si está en el futuro o desde hoy en Caracas. */
+export function addDaysCaracas(baseDateStr: string | null, days: number, now: number = Date.now()): string {
+  const todayStr = toCaracasDateInput(new Date(now).toISOString());
+  const trimmed = typeof baseDateStr === "string" ? baseDateStr.trim() : "";
+  const startStr = DATE_INPUT_RE.test(trimmed) && trimmed > todayStr ? trimmed : todayStr;
+  const [y, m, d] = startStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }

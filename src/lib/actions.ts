@@ -11,7 +11,7 @@ import { requireAdmin } from "./require-admin";
 import { loadSettings } from "./settings-store";
 import { termsFor } from "./settings-schema";
 import { LICENSE_TYPES } from "./licensePolicy";
-import { looksLikeNubeId } from "./nube-id";
+import { looksLikeLanId, looksLikeNubeId } from "./nube-id";
 import { selectAllPaged, selectInBatches } from "./db-paging";
 
 function decompressBackupData(backupData: any): any {
@@ -212,6 +212,9 @@ export async function createOrUpdateLicense(licenseData: {
   if (looksLikeNubeId(licenseData.deviceId)) {
     // Un equipo de la Nube no tiene licencia propia: la licencia es de su cuenta.
     throw new Error("Ese ID es de Precios al Día Nube: su licencia se cambia en la pestaña Nube (Cuentas Nube).");
+  }
+  if (looksLikeLanId(licenseData.deviceId)) {
+    throw new Error("Ese ID es de Precios al Día LAN (PDL-): su licencia offline se emite en la pestaña LAN.");
   }
   assertLicenseType(licenseData.type);
   const admin = getSupabaseAdmin();

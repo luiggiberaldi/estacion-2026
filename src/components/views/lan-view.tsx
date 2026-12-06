@@ -45,16 +45,19 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/utils";
 import { deleteLanLicense, getLanOverview, issueLanLicense, type LanOverview } from "@/lib/lan-actions";
 import {
+  addDaysCaracas,
   buildLanWhatsappMessage,
   buildPdalicFileContent,
   buildPdalicFilename,
+  caracasEndOfDayIso,
   deriveLanLicenseState,
+  formatLanBusinessCode,
+  toCaracasDateInput,
   toWhatsappUrl,
   type LanDerivedState,
   type LanLicenseRecord,
   type LanPlan,
 } from "@/lib/lan-model";
-import { addDaysCaracas, caracasEndOfDayIso, toCaracasDateInput } from "@/lib/nube-model";
 
 const STATE_BADGE: Record<LanDerivedState, { label: string; className: string }> = {
   permanente: { label: "Permanente", className: "bg-emerald-500/15 text-emerald-700 border-transparent" },
@@ -153,6 +156,7 @@ export function LanView() {
       (r) =>
         r.businessName.toLowerCase().includes(q) ||
         r.accountId.toLowerCase().includes(q) ||
+        formatLanBusinessCode(r.accountId).toLowerCase().includes(q) ||
         (r.clientPhone ?? "").toLowerCase().includes(q) ||
         (r.notes ?? "").toLowerCase().includes(q)
     );
@@ -205,7 +209,7 @@ export function LanView() {
   const openRenewModal = (record: LanLicenseRecord) => {
     setForm({
       businessName: record.businessName,
-      accountId: record.accountId,
+      accountId: formatLanBusinessCode(record.accountId),
       clientPhone: record.clientPhone ?? "",
       plan: record.plan,
       maxCajas: record.maxCajas,
@@ -371,7 +375,7 @@ export function LanView() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por negocio, accountId, teléfono o nota..."
+              placeholder="Buscar por negocio, código PDL-, teléfono o nota..."
               className="pl-9"
             />
           </div>
@@ -414,7 +418,7 @@ export function LanView() {
                       <TableCell>
                         <div className="font-medium">{record.businessName}</div>
                         <div className="text-[11px] font-mono text-muted-foreground">
-                          {record.accountId}
+                          {formatLanBusinessCode(record.accountId)}
                         </div>
                         {record.notes && (
                           <div className="text-[11px] text-muted-foreground truncate max-w-xs" title={record.notes}>
@@ -525,7 +529,7 @@ export function LanView() {
           <DialogHeader>
             <DialogTitle>Emitir licencia offline LAN</DialogTitle>
             <DialogDescription>
-              Firma un token RSA amarrado al código del negocio (<code className="font-mono">accountId</code>). Una sola activación en la Caja Principal cubre todas las cajas del cupo.
+              Firma un token RSA amarrado al código del negocio LAN (<code className="font-mono">PDL-...</code>). Una sola activación en la Caja Principal cubre todas las cajas del cupo.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleIssue} className="space-y-4">
@@ -542,14 +546,14 @@ export function LanView() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="lan-account-id">Código del negocio (accountId UUID)</Label>
+                <Label htmlFor="lan-account-id">Código del negocio LAN (PDL-...)</Label>
                 <Input
                   id="lan-account-id"
                   required
                   className="font-mono text-xs"
                   value={form.accountId}
                   onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value }))}
-                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  placeholder="PDL-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
                 />
               </div>
 
